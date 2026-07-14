@@ -1,0 +1,180 @@
+HƯỚNG DẪN CÀI ĐẶT VIETRANS
+===========================
+
+1. GIỚI THIỆU
+--------------
+VieTrans là hệ thống dịch nội dung tiếng Anh trong ảnh sang tiếng Việt. Hệ thống
+gồm ba thành phần:
+
+- FE: giao diện web React + TypeScript + Vite.
+- BE-Models: máy chủ FastAPI, xác thực người dùng, lịch sử và trung chuyển yêu
+  cầu đến dịch vụ suy luận.
+- Space: dịch vụ suy luận Gradio gồm PaddleOCR, mô hình dịch NLLB và khâu dựng
+  lại ảnh.
+
+Cấu trúc thư mục sau khi giải nén:
+
+25D2-DA-CNTT06/
+|-- src/
+|   |-- BE-Models/
+|   |-- FE/
+|   `-- Space/
+|-- HuongDanCaiDat.txt
+`-- HuongDanSuDung.txt
+
+Mã nguồn không kèm thư viện, môi trường ảo, node_modules hoặc trọng số mô hình.
+Các thành phần này được cài hoặc tải theo hướng dẫn bên dưới.
+
+
+2. YÊU CẦU HỆ THỐNG
+-------------------
+
+Bắt buộc:
+
+- Hệ điều hành 64-bit: Windows 10/11 hoặc Linux.
+- Python 3.10 (khuyến nghị để tương thích với PaddleOCR/PaddlePaddle).
+- Node.js 20.19 trở lên, hoặc Node.js 22.12 trở lên.
+- npm đi kèm Node.js.
+- MongoDB chạy trên máy hoặc một MongoDB URI có thể truy cập.
+- Kết nối Internet để tải thư viện. Nếu chạy mô hình local, Internet còn được
+  dùng để tải model ở lần chạy đầu tiên.
+
+Khuyến nghị khi chạy model trên máy local:
+
+- RAM từ 16 GB; nhiều hơn sẽ ổn định hơn với NLLB 1.3B.
+- Còn trống ít nhất khoảng 10 GB để chứa thư viện và cache mô hình.
+- GPU NVIDIA là tùy chọn. Chương trình vẫn có thể dùng CPU nhưng tốc độ chậm.
+
+Kiểm tra công cụ đã cài:
+
+python --version
+node --version
+npm --version
+
+
+3. CÀI ĐẶT BACKEND FASTAPI
+--------------------------
+
+Mở PowerShell tại thư mục 25D2-DA-CNTT06 rồi chạy:
+
+cd src\BE-Models
+py -3.10 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+Trên Linux:
+
+cd src/BE-Models
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+Tạo file cấu hình cá nhân từ file mẫu.
+
+Windows PowerShell:
+
+Copy-Item server\.env.example server\.env
+
+Linux:
+
+cp server/.env.example server/.env
+
+Mở src/BE-Models/server/.env và thiết lập tối thiểu:
+
+MONGO_URI=mongodb://localhost:27017
+MONGO_DB=vietrans
+SECRET_KEY=thay_bang_chuoi_bi_mat_dai_va_ngau_nhien
+ALLOWED_ORIGINS=http://localhost:5173
+FRONTEND_BASE_URL=http://localhost:5173
+
+
+Các biến MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM hoặc RESEND_API_KEY chỉ cần
+thiết lập khi sử dụng chức năng gửi thư/khôi phục mật khẩu. GOOGLE_CLIENT_ID cần
+thiết lập khi sử dụng đăng nhập Google.
+
+
+4. CẤU HÌNH DỊCH VỤ SUY LUẬN
+----------------------------
+
+Hệ thống hỗ trợ hai cách chạy. Chỉ chọn một trong hai cách ở mỗi lần chạy.
+
+4.1. Gọi Hugging Face Space
+
+Không cần cài thư viện trong thư mục Space. Trong
+src/BE-Models/server/.env, đặt:
+
+VIETRANS_SPACE_URL=https://masterdzzzz-vietrans-modelspace.hf.space
+VIETRANS_SPACE_API_NAME=/translate
+
+4.2. Tải và chạy model trên máy local
+
+Tạo môi trường Python riêng cho Space.
+
+Windows PowerShell:
+
+cd ..\Space
+py -3.10 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+Linux:
+
+cd ../Space
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+Trên Debian/Ubuntu, nếu các thư viện hệ thống chưa có, cài danh sách trong
+packages.txt:
+
+sudo apt update
+sudo apt install -y libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 libgomp1 fonts-dejavu-core
+
+Khi chạy lần đầu, chương trình tự tải và lưu cache các model sau nếu máy chưa có:
+
+- PaddleOCR PP-OCRv5.
+- NLLB mặc định: masterdzzzz/mt-nllb-1p3b-en-vi.
+- dslim/bert-base-NER khi chức năng nhận diện thực thể được dùng lần đầu.
+
+Muốn dùng thư mục model đã tải sẵn, đặt NLLB_MODEL_PATH thành đường dẫn thư mục
+đó trước khi chạy Space.
+
+Sau khi cài Space, sửa src/BE-Models/server/.env thành:
+
+VIETRANS_SPACE_URL=http://127.0.0.1:7860
+VIETRANS_SPACE_API_NAME=/translate
+VIETRANS_SPACE_TOKEN=
+
+
+5. CÀI ĐẶT FRONTEND
+-------------------
+
+Mở terminal mới tại thư mục 25D2-DA-CNTT06:
+
+cd src\FE
+npm ci
+
+Nếu npm ci báo package-lock.json không đồng bộ, dùng npm install một lần rồi
+kiểm tra lại.
+
+Tạo cấu hình frontend:
+
+Windows PowerShell:
+
+Copy-Item .env.example .env
+
+Linux:
+
+cp .env.example .env
+
+Để chạy local, bảo đảm file .env có:
+
+VITE_API_URL=http://localhost:8000
+
+VITE_GOOGLE_CLIENT_ID chỉ cần thiết khi sử dụng đăng nhập Google. Các biến bắt
+đầu bằng VITE_ được đưa vào mã frontend khi build, vì vậy không đặt mật khẩu,
+token hoặc khóa bí mật trong các biến này.

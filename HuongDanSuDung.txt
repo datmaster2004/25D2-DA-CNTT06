@@ -1,0 +1,172 @@
+HƯỚNG DẪN BIÊN DỊCH VÀ SỬ DỤNG VIETRANS
+=======================================
+
+1. CHUẨN BỊ
+------------
+
+Hoàn thành các bước trong HuongDanCaiDat.txt trước khi chạy. Hệ thống cần ba
+thành phần hoạt động:
+
+- MongoDB.
+- Backend FastAPI tại cổng 8000.
+- Frontend Vite tại cổng 5173.
+
+Dịch vụ inference có thể là Hugging Face Space hoặc Space chạy local tại cổng
+7860.
+
+
+2. CÁCH 1: CHẠY VỚI HUGGING FACE SPACE
+--------------------------------------
+
+2.1. Cấu hình backend
+
+Trong src/BE-Models/server/.env:
+
+VIETRANS_SPACE_URL=https://masterdzzzz-vietrans-modelspace.hf.space
+VIETRANS_SPACE_API_NAME=/translate
+VIETRANS_SPACE_TOKEN=
+
+2.2. Chạy backend
+
+Mở PowerShell tại thư mục 25D2-DA-CNTT06:
+
+cd src\BE-Models
+.venv\Scripts\Activate.ps1
+cd server
+python -m uvicorn app:app --host 0.0.0.0 --port 8000 --reload
+
+Trên Linux:
+
+cd src/BE-Models
+source .venv/bin/activate
+cd server
+python -m uvicorn app:app --host 0.0.0.0 --port 8000 --reload
+
+Kiểm tra backend:
+
+- API: http://localhost:8000
+- Tài liệu Swagger: http://localhost:8000/docs
+
+Lần gọi đầu tiên tới Hugging Face Space có thể chậm nếu Space đang ở trạng
+thái ngủ và cần khởi động lại.
+
+2.3. Chạy frontend
+
+Mở terminal mới tại thư mục 25D2-DA-CNTT06:
+
+cd src\FE
+npm run dev
+
+Mở trình duyệt tại http://localhost:5173.
+
+
+3. CÁCH 2: TẢI VÀ CHẠY MODEL TRÊN MÁY LOCAL
+-------------------------------------------
+
+3.1. Khởi động dịch vụ inference local
+
+Mở PowerShell tại thư mục 25D2-DA-CNTT06:
+
+cd src\Space
+.venv\Scripts\Activate.ps1
+$env:NLLB_MODEL_PATH="masterdzzzz/mt-nllb-1p3b-en-vi"
+$env:NLLB_SRC_LANG="eng_Latn"
+$env:NLLB_TGT_LANG="vie_Latn"
+python app.py
+
+Trên Linux:
+
+cd src/Space
+source .venv/bin/activate
+export NLLB_MODEL_PATH="masterdzzzz/mt-nllb-1p3b-en-vi"
+export NLLB_SRC_LANG="eng_Latn"
+export NLLB_TGT_LANG="vie_Latn"
+python app.py
+
+Ứng dụng Gradio sẽ chạy tại http://127.0.0.1:7860. Lần chạy đầu tiên có thể mất
+nhiều thời gian vì chương trình tải model. Không đóng terminal này trong lúc sử
+dụng hệ thống.
+
+Nếu model đã nằm trên máy, thay NLLB_MODEL_PATH bằng đường dẫn tuyệt đối, ví dụ:
+
+$env:NLLB_MODEL_PATH="D:\models\mt-nllb-1p3b-en-vi"
+
+3.2. Trỏ backend tới inference local
+
+Trong src/BE-Models/server/.env:
+
+VIETRANS_SPACE_URL=http://127.0.0.1:7860
+VIETRANS_SPACE_API_NAME=/translate
+VIETRANS_SPACE_TOKEN=
+
+3.3. Chạy backend
+
+Mở terminal mới tại thư mục 25D2-DA-CNTT06:
+
+cd src\BE-Models
+.venv\Scripts\Activate.ps1
+cd server
+python -m uvicorn app:app --host 0.0.0.0 --port 8000 --reload
+
+3.4. Chạy frontend
+
+Mở terminal thứ ba tại thư mục 25D2-DA-CNTT06:
+
+cd src\FE
+npm run dev
+
+Mở http://localhost:5173 trên trình duyệt.
+
+
+4. CÁCH SỬ DỤNG GIAO DIỆN
+-------------------------
+
+1. Đăng ký hoặc đăng nhập tài khoản.
+2. Mở khu vực Studio.
+3. Chọn hoặc kéo thả ảnh có chữ tiếng Anh vào vùng tải ảnh.
+4. Gửi ảnh để hệ thống thực hiện OCR, dịch sang tiếng Việt và dựng lại ảnh.
+5. Theo dõi trạng thái xử lý. Khi hoàn tất, xem các bước trung gian và ảnh kết
+   quả.
+6. Có thể dùng công cụ chỉnh sửa, so sánh ảnh gốc/kết quả và lưu kết quả theo
+   chức năng có trên giao diện.
+
+MongoDB phải hoạt động để đăng nhập và lưu lịch sử. Chức năng gửi thư khôi phục
+mật khẩu chỉ hoạt động khi đã cấu hình dịch vụ email trong backend .env.
+
+
+5. BIÊN DỊCH FRONTEND BẢN PHÁT HÀNH
+-----------------------------------
+
+Frontend là thành phần cần biên dịch:
+
+cd src\FE
+npm run lint
+npm run build
+
+Nếu thành công, Vite tạo thư mục src/FE/dist. Có thể kiểm tra bản build bằng:
+
+npm run preview
+
+6. DỪNG CHƯƠNG TRÌNH
+--------------------
+
+Nhấn Ctrl+C trong từng terminal đang chạy frontend, backend và Space local.
+
+
+7. XỬ LÝ LỖI THƯỜNG GẶP
+-----------------------
+
+- Không mở được frontend: kiểm tra Node.js đúng phiên bản, chạy npm ci và kiểm
+  tra cổng 5173 có bị chương trình khác sử dụng hay không.
+- Frontend báo không kết nối backend: kiểm tra VITE_API_URL, backend cổng 8000
+  và ALLOWED_ORIGINS có chứa http://localhost:5173.
+- Backend không khởi động hoặc không đăng nhập được: kiểm tra MONGO_URI và dịch
+  vụ MongoDB.
+- Gọi Hugging Face thất bại: kiểm tra VIETRANS_SPACE_URL, kết nối Internet,
+  trạng thái Space và token nếu Space riêng tư.
+- Space local tải model thất bại: kiểm tra Internet, dung lượng đĩa, quyền ghi
+  cache và NLLB_MODEL_PATH.
+- Space local chạy chậm hoặc hết bộ nhớ: đóng ứng dụng khác, dùng máy có thêm
+  RAM/GPU hoặc chuyển sang cách gọi Hugging Face Space.
+- Cổng đang được sử dụng: dừng tiến trình cũ hoặc đổi đồng thời cổng và URL cấu
+  hình tương ứng.
